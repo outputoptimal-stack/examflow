@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ExamFlow</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13151c;
+    --card: #1a1d27;
+    --card2: #1f2231;
+    --border: #2a2d3e;
+    --accent: #7c6af7;
+    --accent2: #f7866a;
+    --accent3: #4ecdc4;
+    --accent4: #f7c66a;
+    --text: #e8eaf0;
+    --muted: #6b7094;
+    --green: #5bce8a;
+    --red: #f06878;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  /* NOISE TEXTURE */
+  body::before {
+    content:''; position:fixed; inset:0; pointer-events:none; z-index:1000;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    opacity: 0.4;
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    position: fixed; left:0; top:0; bottom:0; width:220px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    z-index: 100; padding: 0;
+  }
+  .logo {
+    padding: 28px 24px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .logo-text {
+    font-family: 'Syne', sans-serif;
+    font-size: 22px; font-weight: 800;
+    letter-spacing: -0.5px;
+  }
+  .logo-text span { color: var(--accent); }
+  .logo-sub { font-size: 10px; color: var(--muted); letter-spacing: 2px; text-transform:uppercase; margin-top:2px; font-family:'DM Mono',monospace; }
+
+  .nav { flex:1; padding: 16px 12px; display:flex; flex-direction:column; gap:4px; }
+  .nav-item {
+    display:flex; align-items:center; gap:10px;
+    padding: 10px 12px; border-radius: 8px;
+    cursor: pointer; font-size:14px; font-weight:500;
+    color: var(--muted); transition: all 0.2s; border: none; background:none; width:100%;
+    text-align:left;
+  }
+  .nav-item:hover { background: var(--card); color: var(--text); }
+  .nav-item.active { background: var(--card); color: var(--accent); }
+  .nav-item .icon { font-size:16px; width:20px; text-align:center; }
+  .nav-label { flex:1; }
+  .nav-badge {
+    background: var(--accent); color: #fff; font-size:10px;
+    padding:1px 6px; border-radius:99px; font-family:'DM Mono',monospace;
+  }
+
+  .sidebar-footer {
+    padding: 16px; border-top: 1px solid var(--border);
+  }
+  .streak-badge {
+    background: linear-gradient(135deg, #f7c66a22, #f7866a22);
+    border: 1px solid #f7c66a44;
+    border-radius: 10px; padding: 10px 14px;
+    display:flex; align-items:center; gap:8px;
+  }
+  .streak-badge .fire { font-size:20px; }
+  .streak-num { font-family:'Syne',sans-serif; font-size:18px; font-weight:800; color: var(--accent4); line-height:1; }
+  .streak-lbl { font-size:11px; color:var(--muted); }
+
+  /* MAIN */
+  .main { margin-left:220px; padding: 32px; min-height:100vh; }
+
+  /* PAGE HEADER */
+  .page-header { margin-bottom:28px; display:flex; align-items:flex-start; justify-content:space-between; }
+  .page-title { font-family:'Syne',sans-serif; font-size:28px; font-weight:800; letter-spacing:-0.5px; }
+  .page-date { font-family:'DM Mono',monospace; font-size:12px; color:var(--muted); margin-top:4px; }
+
+  /* BTN */
+  .btn {
+    display:inline-flex; align-items:center; gap:6px;
+    padding:9px 18px; border-radius:8px; border:none;
+    font-family:'DM Sans',sans-serif; font-size:14px; font-weight:500;
+    cursor:pointer; transition:all 0.2s;
+  }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-primary:hover { background:#6a58e8; transform:translateY(-1px); }
+  .btn-ghost { background:var(--card); color:var(--text); border:1px solid var(--border); }
+  .btn-ghost:hover { border-color:var(--accent); color:var(--accent); }
+  .btn-danger { background:#f0687822; color:var(--red); border:1px solid #f0687844; }
+  .btn-danger:hover { background:var(--red); color:#fff; }
+  .btn-sm { padding:5px 12px; font-size:12px; }
+
+  /* CARDS */
+  .card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:22px;
+  }
+  .card-title {
+    font-family:'Syne',sans-serif; font-size:14px; font-weight:700;
+    color:var(--muted); text-transform:uppercase; letter-spacing:1.5px; margin-bottom:16px;
+  }
+
+  /* GRID */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; }
+  .grid-4 { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+
+  /* STAT CARDS */
+  .stat-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:20px; position:relative; overflow:hidden;
+  }
+  .stat-card::after {
+    content:''; position:absolute; top:-30px; right:-30px;
+    width:80px; height:80px; border-radius:50%;
+    opacity: 0.08;
+  }
+  .stat-card:nth-child(1)::after { background:var(--accent); }
+  .stat-card:nth-child(2)::after { background:var(--accent2); }
+  .stat-card:nth-child(3)::after { background:var(--accent3); }
+  .stat-card:nth-child(4)::after { background:var(--accent4); }
+  .stat-icon { font-size:20px; margin-bottom:10px; }
+  .stat-value { font-family:'Syne',sans-serif; font-size:32px; font-weight:800; line-height:1; }
+  .stat-label { font-size:12px; color:var(--muted); margin-top:4px; }
+
+  /* PAGES */
+  .page { display:none; }
+  .page.active { display:block; animation: fadeIn 0.3s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  /* SUBJECTS */
+  .subject-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(240px,1fr)); gap:14px; }
+  .subject-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:14px; padding:18px; cursor:pointer;
+    transition:all 0.2s; position:relative; overflow:hidden;
+  }
+  .subject-card:hover { border-color:var(--accent); transform:translateY(-2px); }
+  .subject-color-bar { position:absolute; top:0; left:0; right:0; height:3px; border-radius:14px 14px 0 0; }
+  .subject-name { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; margin-top:4px; }
+  .subject-stats { display:flex; gap:12px; margin-top:10px; }
+  .subject-stat { font-size:12px; color:var(--muted); }
+  .subject-stat span { color:var(--text); font-weight:500; }
+  .topic-pills { display:flex; flex-wrap:wrap; gap:5px; margin-top:10px; }
+  .topic-pill {
+    font-size:11px; padding:2px 9px; border-radius:99px;
+    background:var(--card2); color:var(--muted); border:1px solid var(--border);
+  }
+  .topic-pill.done { background:#5bce8a22; color:var(--green); border-color:#5bce8a44; }
+
+  /* DEADLINES */
+  .deadline-list { display:flex; flex-direction:column; gap:10px; }
+  .deadline-item {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:12px; padding:14px 18px;
+    display:flex; align-items:center; gap:14px;
+    transition:all 0.2s;
+  }
+  .deadline-item:hover { border-color:var(--border); }
+  .deadline-type-badge {
+    font-size:10px; font-family:'DM Mono',monospace;
+    padding:3px 8px; border-radius:99px; font-weight:500; white-space:nowrap;
+  }
+  .badge-exam { background:#f0687822; color:var(--red); border:1px solid #f0687844; }
+  .badge-assignment { background:#7c6af722; color:var(--accent); border:1px solid #7c6af744; }
+  .deadline-info { flex:1; }
+  .deadline-title { font-size:14px; font-weight:500; }
+  .deadline-subject { font-size:12px; color:var(--muted); margin-top:2px; }
+  .deadline-date { font-family:'DM Mono',monospace; font-size:12px; }
+  .deadline-date.urgent { color:var(--red); }
+  .deadline-date.soon { color:var(--accent4); }
+  .deadline-date.ok { color:var(--green); }
+  .deadline-actions { display:flex; gap:6px; }
+
+  /* POMODORO */
+  .pomodoro-wrap {
+    display:flex; gap:20px; align-items:flex-start;
+  }
+  .pomodoro-main {
+    flex:1; background:var(--card); border:1px solid var(--border);
+    border-radius:18px; padding:36px; text-align:center;
+  }
+  .pomodoro-mode-tabs { display:flex; gap:6px; justify-content:center; margin-bottom:28px; }
+  .mode-tab {
+    padding:7px 16px; border-radius:8px; font-size:13px; font-weight:500;
+    cursor:pointer; border:1px solid var(--border); background:transparent; color:var(--muted);
+    transition:all 0.2s;
+  }
+  .mode-tab.active { background:var(--accent); border-color:var(--accent); color:#fff; }
+
+  .timer-ring-wrap { position:relative; display:inline-flex; align-items:center; justify-content:center; margin-bottom:24px; }
+  .timer-ring { transform:rotate(-90deg); }
+  .timer-ring-bg { fill:none; stroke:var(--border); stroke-width:6; }
+  .timer-ring-fg { fill:none; stroke-width:6; stroke-linecap:round; transition:stroke-dashoffset 1s linear, stroke 0.3s; }
+  .timer-display {
+    position:absolute; text-align:center;
+  }
+  .timer-time {
+    font-family:'Syne',sans-serif; font-size:48px; font-weight:800;
+    letter-spacing:-2px; line-height:1;
+  }
+  .timer-phase { font-size:12px; color:var(--muted); margin-top:4px; text-transform:uppercase; letter-spacing:1px; font-family:'DM Mono',monospace; }
+
+  .timer-controls { display:flex; gap:10px; justify-content:center; margin-bottom:20px; }
+  .timer-btn {
+    width:48px; height:48px; border-radius:50%; border:1px solid var(--border);
+    background:var(--card2); color:var(--text); font-size:18px;
+    cursor:pointer; transition:all 0.2s; display:flex; align-items:center; justify-content:center;
+  }
+  .timer-btn:hover { background:var(--accent); border-color:var(--accent); }
+  .timer-btn.play { width:60px; height:60px; font-size:22px; background:var(--accent); border-color:var(--accent); }
+  .timer-btn.play:hover { background:#6a58e8; }
+
+  .pomodoro-stats { display:flex; gap:14px; justify-content:center; }
+  .pomo-stat { text-align:center; }
+  .pomo-stat-val { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; }
+  .pomo-stat-lbl { font-size:11px; color:var(--muted); }
+
+  .pomodoro-side { width:260px; display:flex; flex-direction:column; gap:14px; }
+  .pomo-sessions { display:flex; flex-direction:column; gap:6px; max-height:300px; overflow-y:auto; }
+  .pomo-session-item { display:flex; align-items:center; gap:8px; padding:8px 12px; background:var(--card2); border-radius:8px; border:1px solid var(--border); font-size:13px; }
+  .pomo-dot { width:8px; height:8px; border-radius:50%; background:var(--accent); flex-shrink:0; }
+  .pomo-dot.break { background:var(--accent3); }
+
+  /* MODAL */
+  .modal-backdrop {
+    position:fixed; inset:0; background:#00000088; backdrop-filter:blur(4px);
+    z-index:500; display:none; align-items:center; justify-content:center;
+  }
+  .modal-backdrop.open { display:flex; }
+  .modal {
+    background:var(--card); border:1px solid var(--border); border-radius:18px;
+    padding:28px; width:480px; max-width:95vw; max-height:90vh; overflow-y:auto;
+    animation: modalIn 0.25s ease;
+  }
+  @keyframes modalIn { from{opacity:0;transform:scale(0.95)} to{opacity:1;transform:scale(1)} }
+  .modal-title { font-family:'Syne',sans-serif; font-size:20px; font-weight:800; margin-bottom:20px; }
+  .form-group { margin-bottom:14px; }
+  .form-label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; font-family:'DM Mono',monospace; margin-bottom:6px; display:block; }
+  .form-input, .form-select, .form-textarea {
+    width:100%; background:var(--bg); border:1px solid var(--border);
+    border-radius:8px; padding:10px 14px; color:var(--text); font-family:'DM Sans',sans-serif;
+    font-size:14px; outline:none; transition:border-color 0.2s;
+  }
+  .form-input:focus, .form-select:focus, .form-textarea:focus { border-color:var(--accent); }
+  .form-select option { background:var(--bg); }
+  .form-textarea { resize:vertical; min-height:80px; }
+  .form-row { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .modal-footer { display:flex; gap:8px; justify-content:flex-end; margin-top:20px; }
+
+  /* PROGRESS */
+  .progress-bar-wrap { background:var(--bg); border-radius:99px; height:6px; overflow:hidden; }
+  .progress-bar-fill { height:100%; border-radius:99px; transition:width 0.5s ease; }
+
+  /* TOPICS MODAL */
+  .topic-list { display:flex; flex-direction:column; gap:6px; margin-top:10px; }
+  .topic-item {
+    display:flex; align-items:center; gap:10px;
+    padding:10px 12px; background:var(--card2); border-radius:8px; border:1px solid var(--border);
+  }
+  .topic-check { width:18px; height:18px; border-radius:4px; border:2px solid var(--border); cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:all 0.2s; }
+  .topic-check.checked { background:var(--green); border-color:var(--green); }
+  .topic-name { flex:1; font-size:14px; }
+  .topic-del { background:none; border:none; color:var(--muted); cursor:pointer; font-size:14px; padding:2px 6px; border-radius:4px; }
+  .topic-del:hover { color:var(--red); background:#f0687822; }
+
+  /* COLORS */
+  .color-picker { display:flex; gap:8px; flex-wrap:wrap; }
+  .color-dot { width:24px; height:24px; border-radius:50%; cursor:pointer; border:2px solid transparent; transition:all 0.2s; }
+  .color-dot.selected { border-color:#fff; transform:scale(1.2); }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width:5px; height:5px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:99px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--muted); }
+
+  /* EMPTY STATE */
+  .empty-state { text-align:center; padding:60px 20px; color:var(--muted); }
+  .empty-icon { font-size:48px; margin-bottom:12px; opacity:0.5; }
+  .empty-title { font-family:'Syne',sans-serif; font-size:16px; font-weight:700; margin-bottom:4px; color:var(--text); }
+  .empty-sub { font-size:13px; }
+
+  /* DASHBOARD SECTIONS */
+  .section-gap { margin-bottom:20px; }
+  .upcoming-item {
+    display:flex; align-items:center; gap:12px;
+    padding:12px; border-radius:10px; background:var(--card2);
+    border:1px solid var(--border); margin-bottom:8px;
+  }
+  .upcoming-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; }
+
+  /* NOTES */
+  .notes-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:12px; }
+  .note-card {
+    background:var(--card); border:1px solid var(--border);
+    border-radius:12px; padding:16px; position:relative;
+    transition:all 0.2s;
+  }
+  .note-card:hover { border-color:var(--accent); }
+  .note-title { font-family:'Syne',sans-serif; font-size:15px; font-weight:700; margin-bottom:6px; }
+  .note-content { font-size:13px; color:var(--muted); line-height:1.6; }
+  .note-footer { margin-top:10px; display:flex; align-items:center; justify-content:space-between; }
+  .note-date { font-size:11px; color:var(--muted); font-family:'DM Mono',monospace; }
+
+  /* RESPONSIVE */
+  @media(max-width:900px){
+    .grid-4 { grid-template-columns:1fr 1fr; }
+    .pomodoro-wrap { flex-direction:column; }
+    .pomodoro-side { width:100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- SIDEBAR -->
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-text">Exam<span>Flow</span></div>
+    <div class="logo-sub">Study Companion</div>
+  </div>
+  <div class="nav">
+    <button class="nav-item active" onclick="showPage('dashboard')">
+      <span class="icon">⊞</span><span class="nav-label">Dashboard</span>
+    </button>
+    <button class="nav-item" onclick="showPage('subjects')">
+      <span class="icon">📚</span><span class="nav-label">Subjects</span>
+    </button>
+    <button class="nav-item" onclick="showPage('deadlines')">
+      <span class="icon">📅</span><span class="nav-label">Deadlines</span>
+      <span class="nav-badge" id="deadline-badge">0</span>
+    </button>
+    <button class="nav-item" onclick="showPage('pomodoro')">
+      <span class="icon">⏱</span><span class="nav-label">Pomodoro</span>
+    </button>
+    <button class="nav-item" onclick="showPage('notes')">
+      <span class="icon">📝</span><span class="nav-label">Notes</span>
+    </button>
+  </div>
+  <div class="sidebar-footer">
+    <div class="streak-badge">
+      <div class="fire">🔥</div>
+      <div>
+        <div class="streak-num" id="streak-count">0</div>
+        <div class="streak-lbl">day streak</div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- MAIN -->
+<main class="main">
+
+  <!-- DASHBOARD -->
+  <div class="page active" id="page-dashboard">
+    <div class="page-header">
+      <div>
+        <div class="page-title">Good <span id="greeting-time">morning</span> 👋</div>
+        <div class="page-date" id="current-date"></div>
+      </div>
+    </div>
+
+    <div class="grid-4 section-gap">
+      <div class="stat-card">
+        <div class="stat-icon">📚</div>
+        <div class="stat-value" id="stat-subjects">0</div>
+        <div class="stat-label">Subjects</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">📋</div>
+        <div class="stat-value" id="stat-topics">0</div>
+        <div class="stat-label">Topics</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">✅</div>
+        <div class="stat-value" id="stat-done">0%</div>
+        <div class="stat-label">Topics Done</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">⏰</div>
+        <div class="stat-value" id="stat-deadlines">0</div>
+        <div class="stat-label">Upcoming</div>
+      </div>
+    </div>
+
+    <div class="grid-2 section-gap">
+      <div class="card">
+        <div class="card-title">Upcoming Deadlines</div>
+        <div id="dash-deadlines-list"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Subject Progress</div>
+        <div id="dash-progress-list"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Today's Pomodoro Stats</div>
+      <div class="grid-3">
+        <div style="text-align:center; padding:12px;">
+          <div style="font-family:'Syne',sans-serif; font-size:28px; font-weight:800;" id="dash-sessions">0</div>
+          <div style="font-size:12px; color:var(--muted);">Sessions Today</div>
+        </div>
+        <div style="text-align:center; padding:12px;">
+          <div style="font-family:'Syne',sans-serif; font-size:28px; font-weight:800;" id="dash-focus-time">0m</div>
+          <div style="font-size:12px; color:var(--muted);">Focus Time</div>
+        </div>
+        <div style="text-align:center; padding:12px;">
+          <div style="font-family:'Syne',sans-serif; font-size:28px; font-weight:800;" id="dash-pomo-total">0</div>
+          <div style="font-size:12px; color:var(--muted);">Total Sessions</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SUBJECTS -->
+  <div class="page" id="page-subjects">
+    <div class="page-header">
+      <div class="page-title">Subjects & Topics</div>
+      <button class="btn btn-primary" onclick="openModal('add-subject')">＋ Add Subject</button>
+    </div>
+    <div class="subject-grid" id="subject-grid"></div>
+  </div>
+
+  <!-- DEADLINES -->
+  <div class="page" id="page-deadlines">
+    <div class="page-header">
+      <div class="page-title">Deadlines</div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn btn-ghost" onclick="openModal('add-assignment')">＋ Assignment</button>
+        <button class="btn btn-primary" onclick="openModal('add-exam')">＋ Exam</button>
+      </div>
+    </div>
+
+    <div style="display:flex;gap:8px;margin-bottom:16px;" id="deadline-filter-tabs">
+      <button class="btn btn-ghost btn-sm active-filter" onclick="filterDeadlines('all')" id="f-all">All</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterDeadlines('exam')" id="f-exam">Exams</button>
+      <button class="btn btn-ghost btn-sm" onclick="filterDeadlines('assignment')" id="f-assignment">Assignments</button>
+    </div>
+
+    <div class="deadline-list" id="deadline-list"></div>
+  </div>
+
+  <!-- POMODORO -->
+  <div class="page" id="page-pomodoro">
+    <div class="page-header">
+      <div class="page-title">Pomodoro Timer</div>
+    </div>
+    <div class="pomodoro-wrap">
+      <div class="pomodoro-main">
+        <div class="pomodoro-mode-tabs">
+          <button class="mode-tab active" onclick="setMode('focus')" id="tab-focus">Focus</button>
+          <button class="mode-tab" onclick="setMode('short')" id="tab-short">Short Break</button>
+          <button class="mode-tab" onclick="setMode('long')" id="tab-long">Long Break</button>
+        </div>
+
+        <div class="timer-ring-wrap">
+          <svg class="timer-ring" width="200" height="200" viewBox="0 0 200 200">
+            <circle class="timer-ring-bg" cx="100" cy="100" r="88"/>
+            <circle class="timer-ring-fg" id="timer-ring-fg" cx="100" cy="100" r="88"
+              stroke-dasharray="553" stroke-dashoffset="0" stroke="var(--accent)"/>
+          </svg>
+          <div class="timer-display">
+            <div class="timer-time" id="timer-display">25:00</div>
+            <div class="timer-phase" id="timer-phase">focus</div>
+          </div>
+        </div>
+
+        <div class="timer-controls">
+          <button class="timer-btn" onclick="resetTimer()" title="Reset">↺</button>
+          <button class="timer-btn play" onclick="toggleTimer()" id="play-btn">▶</button>
+          <button class="timer-btn" onclick="skipTimer()" title="Skip">⏭</button>
+        </div>
+
+        <div style="margin-bottom:20px;">
+          <select class="form-select" id="pomo-subject-select" style="max-width:260px;margin:0 auto;">
+            <option value="">— Select Subject —</option>
+          </select>
+        </div>
+
+        <div class="pomodoro-stats">
+          <div class="pomo-stat">
+            <div class="pomo-stat-val" id="pomo-done">0</div>
+            <div class="pomo-stat-lbl">Sessions</div>
+          </div>
+          <div class="pomo-stat">
+            <div class="pomo-stat-val" id="pomo-total-time">0m</div>
+            <div class="pomo-stat-lbl">Focus Time</div>
+          </div>
+          <div class="pomo-stat">
+            <div class="pomo-stat-val" id="pomo-streak">0</div>
+            <div class="pomo-stat-lbl">Streak</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pomodoro-side">
+        <div class="card">
+          <div class="card-title">Settings</div>
+          <div class="form-group">
+            <label class="form-label">Focus (min)</label>
+            <input type="number" class="form-input" id="set-focus" value="25" min="1" max="90" onchange="updateSettings()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Short Break (min)</label>
+            <input type="number" class="form-input" id="set-short" value="5" min="1" max="30" onchange="updateSettings()">
+          </div>
+          <div class="form-group">
+            <label class="form-label">Long Break (min)</label>
+            <input type="number" class="form-input" id="set-long" value="15" min="5" max="60" onchange="updateSettings()">
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">Session Log</div>
+          <div class="pomo-sessions" id="pomo-sessions-list">
+            <div style="color:var(--muted);font-size:13px;text-align:center;padding:20px 0;">No sessions yet</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTES -->
+  <div class="page" id="page-notes">
+    <div class="page-header">
+      <div class="page-title">Notes</div>
+      <button class="btn btn-primary" onclick="openModal('add-note')">＋ Add Note</button>
+    </div>
+    <div class="notes-grid" id="notes-grid"></div>
+  </div>
+
+</main>
+
+<!-- ========== MODALS ========== -->
+
+<!-- ADD SUBJECT -->
+<div class="modal-backdrop" id="modal-add-subject">
+  <div class="modal">
+    <div class="modal-title">Add Subject</div>
+    <div class="form-group">
+      <label class="form-label">Subject Name</label>
+      <input class="form-input" id="sub-name" placeholder="e.g. Mathematics">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Color</label>
+      <div class="color-picker" id="sub-color-picker"></div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Exam Date (optional)</label>
+      <input type="date" class="form-input" id="sub-exam-date">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('add-subject')">Cancel</button>
+      <button class="btn btn-primary" onclick="addSubject()">Add Subject</button>
+    </div>
+  </div>
+</div>
+
+<!-- SUBJECT TOPICS MODAL -->
+<div class="modal-backdrop" id="modal-subject-topics">
+  <div class="modal" style="width:540px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
+      <div class="modal-title" id="topics-modal-title" style="margin-bottom:0;">Topics</div>
+      <button class="btn btn-danger btn-sm" onclick="deleteSubject(currentSubjectId)">Delete Subject</button>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:16px;">
+      <input class="form-input" id="new-topic-input" placeholder="Topic name..." onkeydown="if(event.key==='Enter')addTopic()">
+      <button class="btn btn-primary" onclick="addTopic()">Add</button>
+    </div>
+    <div class="topic-list" id="topic-list"></div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('subject-topics')">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD EXAM/ASSIGNMENT -->
+<div class="modal-backdrop" id="modal-add-exam">
+  <div class="modal">
+    <div class="modal-title" id="deadline-modal-title">Add Exam</div>
+    <input type="hidden" id="deadline-type-hidden" value="exam">
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" id="dl-title" placeholder="e.g. Final Exam">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Subject</label>
+      <select class="form-select" id="dl-subject">
+        <option value="">— No subject —</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Date</label>
+        <input type="date" class="form-input" id="dl-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Time (optional)</label>
+        <input type="time" class="form-input" id="dl-time">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <textarea class="form-textarea" id="dl-notes" placeholder="Any notes..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('add-exam')">Cancel</button>
+      <button class="btn btn-primary" onclick="addDeadline()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD ASSIGNMENT (same modal, different type) -->
+<div class="modal-backdrop" id="modal-add-assignment">
+  <div class="modal">
+    <div class="modal-title">Add Assignment</div>
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" id="as-title" placeholder="e.g. Lab Report">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Subject</label>
+      <select class="form-select" id="as-subject">
+        <option value="">— No subject —</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Due Date</label>
+        <input type="date" class="form-input" id="as-date">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Time (optional)</label>
+        <input type="time" class="form-input" id="as-time">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notes</label>
+      <textarea class="form-textarea" id="as-notes" placeholder="Any notes..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('add-assignment')">Cancel</button>
+      <button class="btn btn-primary" onclick="addAssignment()">Add</button>
+    </div>
+  </div>
+</div>
+
+<!-- ADD NOTE -->
+<div class="modal-backdrop" id="modal-add-note">
+  <div class="modal">
+    <div class="modal-title">Add Note</div>
+    <div class="form-group">
+      <label class="form-label">Title</label>
+      <input class="form-input" id="note-title" placeholder="Note title...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Subject</label>
+      <select class="form-select" id="note-subject">
+        <option value="">— No subject —</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Content</label>
+      <textarea class="form-textarea" id="note-content" style="min-height:120px;" placeholder="Write your note..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('add-note')">Cancel</button>
+      <button class="btn btn-primary" onclick="addNote()">Save Note</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+let state = JSON.parse(localStorage.getItem('examflow') || 'null') || {
+  subjects: [],
+  deadlines: [],
+  notes: [],
+  pomodoro: { sessions: 0, totalMinutes: 0, streak: 0, log: [] },
+  streak: 0,
+  lastStudyDate: null
+};
+
+const COLORS = ['#7c6af7','#f7866a','#4ecdc4','#f7c66a','#5bce8a','#f06878','#a78bfa','#38bdf8','#fb7185','#34d399'];
+let currentSubjectId = null;
+let selectedColor = COLORS[0];
+let deadlineFilter = 'all';
+
+// POMODORO STATE
+const MODES = { focus: 25, short: 5, long: 15 };
+let pomo = {
+  mode: 'focus',
+  timeLeft: 25 * 60,
+  totalTime: 25 * 60,
+  running: false,
+  interval: null,
+  sessionsDone: 0,
+  focusMinutes: 0
+};
+
+function save() { localStorage.setItem('examflow', JSON.stringify(state)); }
+
+// ============================================================
+// INIT
+// ============================================================
+function init() {
+  // Greeting
+  const h = new Date().getHours();
+  document.getElementById('greeting-time').textContent = h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening';
+  document.getElementById('current-date').textContent = new Date().toLocaleDateString('en-US',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+  buildColorPicker('sub-color-picker');
+  refreshAll();
+
+  // Streak
+  const today = new Date().toDateString();
+  if (state.lastStudyDate !== today) { }
+  document.getElementById('streak-count').textContent = state.streak || 0;
+}
+
+function refreshAll() {
+  renderSubjects();
+  renderDeadlines();
+  renderNotes();
+  updateStats();
+  updateSubjectSelects();
+  renderDashboard();
+  renderPomoLog();
+}
+
+// ============================================================
+// NAVIGATION
+// ============================================================
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  event.currentTarget.classList.add('active');
+  if (id === 'subjects') renderSubjects();
+  if (id === 'deadlines') renderDeadlines();
+}
+
+// ============================================================
+// MODAL
+// ============================================================
+function openModal(name) {
+  if (name === 'add-exam') {
+    document.getElementById('deadline-modal-title').textContent = 'Add Exam';
+    document.getElementById('deadline-type-hidden').value = 'exam';
+  }
+  if (name === 'add-assignment') updateSubjectSelects();
+  document.getElementById('modal-' + name).classList.add('open');
+  updateSubjectSelects();
+}
+function closeModal(name) {
+  document.getElementById('modal-' + name).classList.remove('open');
+}
+// Close on backdrop click
+document.querySelectorAll('.modal-backdrop').forEach(b => {
+  b.addEventListener('click', e => { if (e.target === b) b.classList.remove('open'); });
+});
+
+// ============================================================
+// COLOR PICKER
+// ============================================================
+function buildColorPicker(id) {
+  const el = document.getElementById(id);
+  COLORS.forEach((c, i) => {
+    const d = document.createElement('div');
+    d.className = 'color-dot' + (i === 0 ? ' selected' : '');
+    d.style.background = c;
+    d.onclick = () => {
+      el.querySelectorAll('.color-dot').forEach(x => x.classList.remove('selected'));
+      d.classList.add('selected');
+      selectedColor = c;
+    };
+    el.appendChild(d);
+  });
+}
+
+// ============================================================
+// SUBJECTS
+// ============================================================
+function addSubject() {
+  const name = document.getElementById('sub-name').value.trim();
+  if (!name) return;
+  state.subjects.push({
+    id: Date.now(),
+    name,
+    color: selectedColor,
+    examDate: document.getElementById('sub-exam-date').value,
+    topics: []
+  });
+  document.getElementById('sub-name').value = '';
+  document.getElementById('sub-exam-date').value = '';
+  save();
+  closeModal('add-subject');
+  renderSubjects();
+  updateStats();
+  updateSubjectSelects();
+  renderDashboard();
+}
+
+function renderSubjects() {
+  const grid = document.getElementById('subject-grid');
+  if (!state.subjects.length) {
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">📚</div><div class="empty-title">No subjects yet</div><div class="empty-sub">Add your first subject to get started</div></div>`;
+    return;
+  }
+  grid.innerHTML = '';
+  state.subjects.forEach(s => {
+    const done = s.topics.filter(t => t.done).length;
+    const total = s.topics.length;
+    const pct = total ? Math.round(done / total * 100) : 0;
+    const card = document.createElement('div');
+    card.className = 'subject-card';
+    card.onclick = () => openTopicsModal(s.id);
+    const topicPills = s.topics.slice(0,5).map(t =>
+      `<span class="topic-pill ${t.done ? 'done' : ''}">${t.name}</span>`
+    ).join('') + (s.topics.length > 5 ? `<span class="topic-pill">+${s.topics.length - 5}</span>` : '');
+    card.innerHTML = `
+      <div class="subject-color-bar" style="background:${s.color}"></div>
+      <div class="subject-name">${s.name}</div>
+      ${s.examDate ? `<div style="font-size:11px;color:var(--muted);margin-top:4px;font-family:'DM Mono',monospace;">Exam: ${formatDate(s.examDate)}</div>` : ''}
+      <div class="subject-stats">
+        <div class="subject-stat"><span>${total}</span> topics</div>
+        <div class="subject-stat"><span>${done}</span> done</div>
+        <div class="subject-stat"><span>${pct}%</span></div>
+      </div>
+      <div class="progress-bar-wrap" style="margin-top:8px;">
+        <div class="progress-bar-fill" style="width:${pct}%;background:${s.color}"></div>
+      </div>
+      <div class="topic-pills">${topicPills || '<span style="font-size:12px;color:var(--muted)">No topics</span>'}</div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function openTopicsModal(subjectId) {
+  currentSubjectId = subjectId;
+  const s = state.subjects.find(x => x.id === subjectId);
+  document.getElementById('topics-modal-title').textContent = s.name + ' — Topics';
+  document.getElementById('new-topic-input').value = '';
+  renderTopicList(s);
+  openModal('subject-topics');
+}
+
+function renderTopicList(s) {
+  const list = document.getElementById('topic-list');
+  if (!s.topics.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:12px 0;">No topics yet. Add your first one above.</div>';
+    return;
+  }
+  list.innerHTML = '';
+  s.topics.forEach((t, i) => {
+    const item = document.createElement('div');
+    item.className = 'topic-item';
+    item.innerHTML = `
+      <div class="topic-check ${t.done ? 'checked' : ''}" onclick="toggleTopic(${s.id},${i})">${t.done ? '✓' : ''}</div>
+      <span class="topic-name" style="${t.done ? 'text-decoration:line-through;color:var(--muted)' : ''}">${t.name}</span>
+      <button class="topic-del" onclick="deleteTopic(${s.id},${i})">✕</button>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function addTopic() {
+  const name = document.getElementById('new-topic-input').value.trim();
+  if (!name) return;
+  const s = state.subjects.find(x => x.id === currentSubjectId);
+  s.topics.push({ name, done: false });
+  document.getElementById('new-topic-input').value = '';
+  save();
+  renderTopicList(s);
+  renderSubjects();
+  updateStats();
+  renderDashboard();
+}
+
+function toggleTopic(subId, idx) {
+  const s = state.subjects.find(x => x.id === subId);
+  s.topics[idx].done = !s.topics[idx].done;
+  save();
+  renderTopicList(s);
+  renderSubjects();
+  updateStats();
+  renderDashboard();
+  updateStreak();
+}
+
+function deleteTopic(subId, idx) {
+  const s = state.subjects.find(x => x.id === subId);
+  s.topics.splice(idx, 1);
+  save();
+  renderTopicList(s);
+  renderSubjects();
+  updateStats();
+}
+
+function deleteSubject(subId) {
+  if (!confirm('Delete this subject and all its topics?')) return;
+  state.subjects = state.subjects.filter(x => x.id !== subId);
+  save();
+  closeModal('subject-topics');
+  renderSubjects();
+  updateStats();
+  updateSubjectSelects();
+  renderDashboard();
+}
+
+// ============================================================
+// DEADLINES
+// ============================================================
+function addDeadline() {
+  const title = document.getElementById('dl-title').value.trim();
+  const date = document.getElementById('dl-date').value;
+  if (!title || !date) { alert('Please fill in title and date.'); return; }
+  state.deadlines.push({
+    id: Date.now(),
+    type: 'exam',
+    title,
+    subject: document.getElementById('dl-subject').value,
+    date,
+    time: document.getElementById('dl-time').value,
+    notes: document.getElementById('dl-notes').value,
+    done: false
+  });
+  document.getElementById('dl-title').value = '';
+  document.getElementById('dl-date').value = '';
+  document.getElementById('dl-time').value = '';
+  document.getElementById('dl-notes').value = '';
+  save();
+  closeModal('add-exam');
+  renderDeadlines();
+  updateStats();
+  renderDashboard();
+}
+
+function addAssignment() {
+  const title = document.getElementById('as-title').value.trim();
+  const date = document.getElementById('as-date').value;
+  if (!title || !date) { alert('Please fill in title and date.'); return; }
+  state.deadlines.push({
+    id: Date.now(),
+    type: 'assignment',
+    title,
+    subject: document.getElementById('as-subject').value,
+    date,
+    time: document.getElementById('as-time').value,
+    notes: document.getElementById('as-notes').value,
+    done: false
+  });
+  document.getElementById('as-title').value = '';
+  document.getElementById('as-date').value = '';
+  document.getElementById('as-time').value = '';
+  document.getElementById('as-notes').value = '';
+  save();
+  closeModal('add-assignment');
+  renderDeadlines();
+  updateStats();
+  renderDashboard();
+}
+
+function filterDeadlines(f) {
+  deadlineFilter = f;
+  document.querySelectorAll('#deadline-filter-tabs .btn').forEach(b => b.classList.remove('active-filter'));
+  document.getElementById('f-' + f).classList.add('active-filter');
+  renderDeadlines();
+}
+
+function renderDeadlines() {
+  const list = document.getElementById('deadline-list');
+  let items = [...state.deadlines].sort((a, b) => new Date(a.date) - new Date(b.date));
+  if (deadlineFilter !== 'all') items = items.filter(x => x.type === deadlineFilter);
+
+  const badge = items.filter(x => !x.done && daysUntil(x.date) >= 0).length;
+  document.getElementById('deadline-badge').textContent = badge;
+
+  if (!items.length) {
+    list.innerHTML = `<div class="empty-state"><div class="empty-icon">📅</div><div class="empty-title">No deadlines</div><div class="empty-sub">Add exams and assignments to track them</div></div>`;
+    return;
+  }
+  list.innerHTML = '';
+  items.forEach(d => {
+    const days = daysUntil(d.date);
+    let urgencyClass = 'ok';
+    let urgencyText = `in ${days} days`;
+    if (days < 0) { urgencyText = 'overdue'; urgencyClass = 'urgent'; }
+    else if (days === 0) { urgencyText = 'today!'; urgencyClass = 'urgent'; }
+    else if (days <= 3) { urgencyClass = 'urgent'; }
+    else if (days <= 7) { urgencyClass = 'soon'; }
+
+    const subj = state.subjects.find(s => s.id == d.subject);
+    const subjColor = subj ? subj.color : 'var(--accent)';
+
+    const item = document.createElement('div');
+    item.className = 'deadline-item';
+    item.style.opacity = d.done ? '0.5' : '1';
+    item.innerHTML = `
+      <span class="deadline-type-badge ${d.type === 'exam' ? 'badge-exam' : 'badge-assignment'}">${d.type === 'exam' ? '📝 Exam' : '📋 Assignment'}</span>
+      <div class="deadline-info">
+        <div class="deadline-title" style="${d.done ? 'text-decoration:line-through' : ''}">${d.title}</div>
+        <div class="deadline-subject" style="color:${subjColor}">${subj ? subj.name : ''}</div>
+        ${d.notes ? `<div style="font-size:12px;color:var(--muted);margin-top:3px;">${d.notes}</div>` : ''}
+      </div>
+      <div style="text-align:right;flex-shrink:0;">
+        <div class="deadline-date ${urgencyClass}">${urgencyText}</div>
+        <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;">${formatDate(d.date)}${d.time ? ' ' + d.time : ''}</div>
+      </div>
+      <div class="deadline-actions">
+        <button class="btn btn-ghost btn-sm" onclick="toggleDeadlineDone(${d.id})">${d.done ? '↺' : '✓'}</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteDeadline(${d.id})">✕</button>
+      </div>
+    `;
+    list.appendChild(item);
+  });
+}
+
+function toggleDeadlineDone(id) {
+  const d = state.deadlines.find(x => x.id === id);
+  d.done = !d.done;
+  save();
+  renderDeadlines();
+  updateStats();
+  renderDashboard();
+}
+
+function deleteDeadline(id) {
+  state.deadlines = state.deadlines.filter(x => x.id !== id);
+  save();
+  renderDeadlines();
+  updateStats();
+  renderDashboard();
+}
+
+// ============================================================
+// NOTES
+// ============================================================
+function addNote() {
+  const title = document.getElementById('note-title').value.trim();
+  const content = document.getElementById('note-content').value.trim();
+  if (!title) return;
+  state.notes.push({
+    id: Date.now(),
+    title,
+    subject: document.getElementById('note-subject').value,
+    content,
+    date: new Date().toLocaleDateString()
+  });
+  document.getElementById('note-title').value = '';
+  document.getElementById('note-content').value = '';
+  save();
+  closeModal('add-note');
+  renderNotes();
+}
+
+function renderNotes() {
+  const grid = document.getElementById('notes-grid');
+  if (!state.notes.length) {
+    grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;"><div class="empty-icon">📝</div><div class="empty-title">No notes yet</div><div class="empty-sub">Add notes to remember important things</div></div>`;
+    return;
+  }
+  grid.innerHTML = '';
+  state.notes.forEach(n => {
+    const subj = state.subjects.find(s => s.id == n.subject);
+    const card = document.createElement('div');
+    card.className = 'note-card';
+    card.innerHTML = `
+      <div class="note-title">${n.title}</div>
+      ${subj ? `<div style="font-size:11px;color:${subj.color};margin-bottom:6px;">${subj.name}</div>` : ''}
+      <div class="note-content">${n.content || '<em>No content</em>'}</div>
+      <div class="note-footer">
+        <span class="note-date">${n.date}</span>
+        <button class="btn btn-danger btn-sm" onclick="deleteNote(${n.id})">✕</button>
+      </div>
+    `;
+    grid.appendChild(card);
+  });
+}
+
+function deleteNote(id) {
+  state.notes = state.notes.filter(x => x.id !== id);
+  save();
+  renderNotes();
+}
+
+// ============================================================
+// STATS & DASHBOARD
+// ============================================================
+function updateStats() {
+  const totalTopics = state.subjects.reduce((a, s) => a + s.topics.length, 0);
+  const doneTopics = state.subjects.reduce((a, s) => a + s.topics.filter(t => t.done).length, 0);
+  const pct = totalTopics ? Math.round(doneTopics / totalTopics * 100) : 0;
+  const upcoming = state.deadlines.filter(d => !d.done && daysUntil(d.date) >= 0).length;
+
+  document.getElementById('stat-subjects').textContent = state.subjects.length;
+  document.getElementById('stat-topics').textContent = totalTopics;
+  document.getElementById('stat-done').textContent = pct + '%';
+  document.getElementById('stat-deadlines').textContent = upcoming;
+  document.getElementById('deadline-badge').textContent = upcoming;
+}
+
+function renderDashboard() {
+  // Upcoming deadlines
+  const dlList = document.getElementById('dash-deadlines-list');
+  const upcoming = state.deadlines
+    .filter(d => !d.done && daysUntil(d.date) >= 0)
+    .sort((a, b) => new Date(a.date) - new Date(b.date))
+    .slice(0, 5);
+
+  if (!upcoming.length) {
+    dlList.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px 0;">No upcoming deadlines 🎉</div>';
+  } else {
+    dlList.innerHTML = upcoming.map(d => {
+      const days = daysUntil(d.date);
+      const c = days <= 3 ? 'var(--red)' : days <= 7 ? 'var(--accent4)' : 'var(--green)';
+      return `<div class="upcoming-item">
+        <div class="upcoming-dot" style="background:${d.type === 'exam' ? 'var(--red)' : 'var(--accent)'}"></div>
+        <div style="flex:1">
+          <div style="font-size:13px;font-weight:500;">${d.title}</div>
+          <div style="font-size:11px;color:var(--muted);">${formatDate(d.date)}</div>
+        </div>
+        <div style="font-size:12px;color:${c};font-family:'DM Mono',monospace;">${days === 0 ? 'today' : days + 'd'}</div>
+      </div>`;
+    }).join('');
+  }
+
+  // Subject progress
+  const progList = document.getElementById('dash-progress-list');
+  if (!state.subjects.length) {
+    progList.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px 0;">No subjects yet</div>';
+  } else {
+    progList.innerHTML = state.subjects.map(s => {
+      const done = s.topics.filter(t => t.done).length;
+      const total = s.topics.length;
+      const pct = total ? Math.round(done / total * 100) : 0;
+      return `<div style="margin-bottom:14px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+          <span style="font-size:13px;font-weight:500;">${s.name}</span>
+          <span style="font-size:12px;color:var(--muted);font-family:'DM Mono',monospace;">${done}/${total}</span>
+        </div>
+        <div class="progress-bar-wrap">
+          <div class="progress-bar-fill" style="width:${pct}%;background:${s.color}"></div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // Pomodoro stats
+  document.getElementById('dash-sessions').textContent = pomo.sessionsDone;
+  document.getElementById('dash-focus-time').textContent = pomo.focusMinutes + 'm';
+  document.getElementById('dash-pomo-total').textContent = state.pomodoro.sessions;
+}
+
+// ============================================================
+// POMODORO
+// ============================================================
+function updateSettings() {
+  MODES.focus = parseInt(document.getElementById('set-focus').value) || 25;
+  MODES.short = parseInt(document.getElementById('set-short').value) || 5;
+  MODES.long = parseInt(document.getElementById('set-long').value) || 15;
+  if (!pomo.running) {
+    pomo.timeLeft = MODES[pomo.mode] * 60;
+    pomo.totalTime = MODES[pomo.mode] * 60;
+    updateTimerDisplay();
+  }
+}
+
+function setMode(mode) {
+  pomo.mode = mode;
+  pomo.running = false;
+  clearInterval(pomo.interval);
+  document.getElementById('play-btn').textContent = '▶';
+  pomo.timeLeft = MODES[mode] * 60;
+  pomo.totalTime = MODES[mode] * 60;
+  document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('tab-' + mode).classList.add('active');
+  document.getElementById('timer-phase').textContent = mode === 'focus' ? 'focus' : mode === 'short' ? 'short break' : 'long break';
+  const colors = { focus: 'var(--accent)', short: 'var(--accent3)', long: 'var(--accent4)' };
+  document.getElementById('timer-ring-fg').style.stroke = colors[mode];
+  updateTimerDisplay();
+}
+
+function toggleTimer() {
+  if (pomo.running) {
+    pomo.running = false;
+    clearInterval(pomo.interval);
+    document.getElementById('play-btn').textContent = '▶';
+  } else {
+    pomo.running = true;
+    document.getElementById('play-btn').textContent = '⏸';
+    pomo.interval = setInterval(tick, 1000);
+    updateStreak();
+  }
+}
+
+function tick() {
+  if (pomo.timeLeft <= 0) {
+    clearInterval(pomo.interval);
+    pomo.running = false;
+    document.getElementById('play-btn').textContent = '▶';
+    onTimerComplete();
+    return;
+  }
+  pomo.timeLeft--;
+  updateTimerDisplay();
+}
+
+function onTimerComplete() {
+  if (pomo.mode === 'focus') {
+    pomo.sessionsDone++;
+    pomo.focusMinutes += MODES.focus;
+    state.pomodoro.sessions++;
+    state.pomodoro.totalMinutes += MODES.focus;
+    const subj = document.getElementById('pomo-subject-select').value;
+    const subjName = subj ? (state.subjects.find(s => s.id == subj)?.name || '') : '';
+    state.pomodoro.log.unshift({
+      time: new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),
+      mode: 'focus',
+      subject: subjName
+    });
+    save();
+    renderPomoLog();
+    renderDashboard();
+    document.getElementById('pomo-done').textContent = pomo.sessionsDone;
+    document.getElementById('pomo-total-time').textContent = pomo.focusMinutes + 'm';
+    document.getElementById('dash-sessions').textContent = pomo.sessionsDone;
+    document.getElementById('dash-focus-time').textContent = pomo.focusMinutes + 'm';
+  }
+  try { new Audio('data:audio/wav;base64,UklGRnoGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQoGAACBhYqFbF1fdJiVkHVlXmyQjo9...');} catch(e){}
+}
+
+function resetTimer() {
+  pomo.running = false;
+  clearInterval(pomo.interval);
+  document.getElementById('play-btn').textContent = '▶';
+  pomo.timeLeft = MODES[pomo.mode] * 60;
+  pomo.totalTime = MODES[pomo.mode] * 60;
+  updateTimerDisplay();
+}
+
+function skipTimer() {
+  resetTimer();
+  onTimerComplete();
+  const next = { focus: 'short', short: 'focus', long: 'focus' };
+  setMode(next[pomo.mode]);
+}
+
+function updateTimerDisplay() {
+  const m = Math.floor(pomo.timeLeft / 60);
+  const s = pomo.timeLeft % 60;
+  document.getElementById('timer-display').textContent = `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+
+  const progress = pomo.timeLeft / pomo.totalTime;
+  const circumference = 553;
+  const offset = circumference * (1 - progress);
+  document.getElementById('timer-ring-fg').style.strokeDashoffset = offset;
+
+  document.getElementById('pomo-done').textContent = pomo.sessionsDone;
+  document.getElementById('pomo-total-time').textContent = pomo.focusMinutes + 'm';
+  document.getElementById('pomo-streak').textContent = state.streak;
+}
+
+function renderPomoLog() {
+  const list = document.getElementById('pomo-sessions-list');
+  if (!state.pomodoro.log.length) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:13px;text-align:center;padding:20px 0;">No sessions yet</div>';
+    return;
+  }
+  list.innerHTML = state.pomodoro.log.slice(0, 20).map(s => `
+    <div class="pomo-session-item">
+      <div class="pomo-dot ${s.mode !== 'focus' ? 'break' : ''}"></div>
+      <div style="flex:1">
+        <div style="font-size:12px;">${s.mode === 'focus' ? '🎯 Focus' : '☕ Break'}${s.subject ? ' — ' + s.subject : ''}</div>
+      </div>
+      <div style="font-size:11px;color:var(--muted);font-family:'DM Mono',monospace;">${s.time}</div>
+    </div>
+  `).join('');
+}
+
+function updateSubjectSelects() {
+  const selects = ['dl-subject', 'as-subject', 'note-subject', 'pomo-subject-select'];
+  selects.forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const val = el.value;
+    el.innerHTML = '<option value="">— No subject —</option>';
+    state.subjects.forEach(s => {
+      const o = document.createElement('option');
+      o.value = s.id;
+      o.textContent = s.name;
+      el.appendChild(o);
+    });
+    el.value = val;
+  });
+}
+
+// ============================================================
+// STREAK
+// ============================================================
+function updateStreak() {
+  const today = new Date().toDateString();
+  if (state.lastStudyDate === today) return;
+  const yesterday = new Date(Date.now() - 86400000).toDateString();
+  if (state.lastStudyDate === yesterday) {
+    state.streak = (state.streak || 0) + 1;
+  } else {
+    state.streak = 1;
+  }
+  state.lastStudyDate = today;
+  document.getElementById('streak-count').textContent = state.streak;
+  save();
+}
+
+// ============================================================
+// HELPERS
+// ============================================================
+function daysUntil(dateStr) {
+  const now = new Date(); now.setHours(0,0,0,0);
+  const d = new Date(dateStr); d.setHours(0,0,0,0);
+  return Math.round((d - now) / 86400000);
+}
+
+function formatDate(dateStr) {
+  if (!dateStr) return '';
+  return new Date(dateStr).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+}
+
+// Style active filter button
+const styleEl = document.createElement('style');
+styleEl.textContent = '.active-filter { background:var(--accent)!important; color:#fff!important; border-color:var(--accent)!important; }';
+document.head.appendChild(styleEl);
+
+init();
+</script>
+</body>
+</html>
